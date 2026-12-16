@@ -114,3 +114,9 @@ class VirtualFileSystem:
             suffix = "/" if child.is_dir else ""
             items.append(f"{name}{suffix}")
         return items
+
+    def read_file(self, target_path: str) -> str:
+        node = self.resolve_node(target_path)
+        if node.is_dir:
+            raise VfsError(f"'{target_path}' является директорией")
+        return node.content.decode("utf-8", errors="replace")

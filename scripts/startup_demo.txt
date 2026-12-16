@@ -1,6 +1,16 @@
-ls -la $HOME
-cd /etc
-cd too many args
-unknown_cmd test
-ls "unclosed quote
-ls /tmp
+whoami
+uptime
+ls -l
+cd home/student
+ls
+uniq logs.txt
+uniq -c logs.txt
+uniq -d logs.txt
+uniq -u logs.txt
+uniq /home/student
+uniq missing.txt
+uniq -z logs.txt
+whoami extra_arg
+uptime extra_arg
+cd ..
+ls

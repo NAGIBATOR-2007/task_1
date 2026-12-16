@@ -9,6 +9,13 @@
                 </dir>
             </dir>
             <file name="profile.txt">User: NAGIBATOR-2007</file>
+            <file name="logs.txt">INFO start
+INFO start
+WARN disk
+ERROR fail
+ERROR fail
+ERROR fail
+INFO stop</file>
         </dir>
     </dir>
     <dir name="etc">

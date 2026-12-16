@@ -1,12 +1,17 @@
 import argparse
+import getpass
 import os
 import shlex
+import time
+from datetime import datetime
 from pathlib import Path
 from src.vfs import VfsError, VfsNode, VirtualFileSystem
 
 PROMPT = "VFS> "
 MAX_CD_ARGS = 1
 MAX_EXIT_ARGS = 0
+MAX_NO_ARGS = 0
+START_TIME = time.monotonic()
 
 
 def parse_cli_args() -> argparse.Namespace:
@@ -77,6 +82,63 @@ def handle_cd(args: list[str], vfs: VirtualFileSystem) -> None:
         print(f"Ошибка cd: {error}")
 
 
+def handle_whoami(args: list[str]) -> None:
+    if len(args) > MAX_NO_ARGS:
+        print("Ошибка: команда 'whoami' не принимает аргументов")
+        return
+    print(getpass.getuser())
+
+
+def handle_uptime(args: list[str]) -> None:
+    if len(args) > MAX_NO_ARGS:
+        print("Ошибка: команда 'uptime' не принимает аргументов")
+        return
+    elapsed = int(time.monotonic() - START_TIME)
+    minutes, seconds = divmod(elapsed, 60)
+    hours, minutes = divmod(minutes, 60)
+    now_str = datetime.now().strftime("%H:%M:%S")
+    print(f" {now_str} up {hours:02d}:{minutes:02d}:{seconds:02d}, 1 user")
+
+
+def format_uniq_groups(
+    lines: list[str], count_mode: bool, dup_only: bool, unique_only: bool
+) -> list[str]:
+    groups: list[tuple[str, int]] = []
+    for line in lines:
+        if groups and groups[-1][0] == line:
+            groups[-1] = (line, groups[-1][1] + 1)
+        else:
+            groups.append((line, 1))
+    output: list[str] = []
+    for line, count in groups:
+        if dup_only and count < 2:
+            continue
+        if unique_only and count > 1:
+            continue
+        prefix = f"{count:4d} " if count_mode else ""
+        output.append(f"{prefix}{line}")
+    return output
+
+
+def handle_uniq(args: list[str], vfs: VirtualFileSystem) -> None:
+    flags = [arg for arg in args if arg.startswith("-")]
+    paths = [arg for arg in args if not arg.startswith("-")]
+    valid_flags = {"-c", "-d", "-u"}
+    if any(flag not in valid_flags for flag in flags) or len(paths) != 1:
+        print("Ошибка: использование uniq [-c|-d|-u] <файл>")
+        return
+    try:
+        raw_text = vfs.read_file(paths[0])
+        lines = raw_text.splitlines()
+        result = format_uniq_groups(
+            lines, "-c" in flags, "-d" in flags, "-u" in flags
+        )
+        for line in result:
+            print(line)
+    except VfsError as error:
+        print(f"Ошибка uniq: {error}")
+
+
 def handle_exit(args: list[str]) -> bool:
     if len(args) > MAX_EXIT_ARGS:
         print("Ошибка: команда 'exit' не принимает аргументов")
@@ -93,6 +155,15 @@ def dispatch_command(
         return True
     if command == "cd":
         handle_cd(args, vfs)
+        return True
+    if command == "whoami":
+        handle_whoami(args)
+        return True
+    if command == "uptime":
+        handle_uptime(args)
+        return True
+    if command == "uniq":
+        handle_uniq(args, vfs)
         return True
     if command == "exit":
         return handle_exit(args)

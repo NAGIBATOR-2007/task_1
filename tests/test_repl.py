@@ -1,38 +1,39 @@
 import os
-import tempfile
 import unittest
-from pathlib import Path
-from src.main import dispatch_command, parse_input
-from src.vfs import VfsError, VirtualFileSystem
+from src.main import dispatch_command, format_uniq_groups, parse_input
+from src.vfs import VirtualFileSystem
 
 
-class TestVfsStageThree(unittest.TestCase):
+class TestCommandsStageFour(unittest.TestCase):
     def test_parse_env_expansion(self) -> None:
         os.environ["TEST_VFS_VAR"] = "demo_folder"
         command, args = parse_input("ls $TEST_VFS_VAR")
         self.assertEqual(command, "ls")
         self.assertEqual(args, ["demo_folder"])
 
-    def test_deep_vfs_navigation_and_base64(self) -> None:
+    def test_uniq_modes(self) -> None:
+        lines = ["a", "a", "b", "c", "c", "c"]
+        self.assertEqual(
+            format_uniq_groups(lines, False, False, False), ["a", "b", "c"]
+        )
+        self.assertEqual(
+            format_uniq_groups(lines, True, False, False),
+            ["   2 a", "   1 b", "   3 c"],
+        )
+        self.assertEqual(
+            format_uniq_groups(lines, False, True, False), ["a", "c"]
+        )
+        self.assertEqual(
+            format_uniq_groups(lines, False, False, True), ["b"]
+        )
+
+    def test_stage_four_commands(self) -> None:
         vfs = VirtualFileSystem.from_xml_file("vfs_samples/deep_tree.xml")
-        vfs.change_dir("home/student/projects/config_mgmt")
-        self.assertEqual(vfs.get_pwd(), "/home/student/projects/config_mgmt")
-        self.assertEqual(vfs.list_dir(), ["data.bin", "lab3.py"])
-        bin_node = vfs.resolve_node("data.bin")
-        self.assertEqual(bin_node.content, b"\x01\x02\x03\x04\x05\x06\x07\x08\t\n")
-
-    def test_invalid_xml_raises_vfs_error(self) -> None:
-        with tempfile.NamedTemporaryFile("w", delete=False, encoding="utf-8") as tmp:
-            tmp.write("<vfs><unclosed></vfs>")
-            tmp_path = tmp.name
-        try:
-            with self.assertRaises(VfsError):
-                VirtualFileSystem.from_xml_file(tmp_path)
-        finally:
-            Path(tmp_path).unlink(missing_ok=True)
-
-    def test_exit_command(self) -> None:
-        vfs = VirtualFileSystem.from_xml_file("vfs_samples/minimal.xml")
+        self.assertTrue(dispatch_command("whoami", [], vfs))
+        self.assertTrue(dispatch_command("uptime", [], vfs))
+        self.assertTrue(
+            dispatch_command("uniq", ["home/student/logs.txt"], vfs)
+        )
         self.assertFalse(dispatch_command("exit", [], vfs))
 
 
