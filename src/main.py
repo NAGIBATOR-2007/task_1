@@ -139,6 +139,31 @@ def handle_uniq(args: list[str], vfs: VirtualFileSystem) -> None:
         print(f"Ошибка uniq: {error}")
 
 
+def handle_mkdir(args: list[str], vfs: VirtualFileSystem) -> None:
+    flags = [arg for arg in args if arg.startswith("-")]
+    paths = [arg for arg in args if not arg.startswith("-")]
+    if any(flag != "-p" for flag in flags) or not paths:
+        print("Ошибка: использование mkdir [-p] <директория...>")
+        return
+    parents = "-p" in flags
+    for target in paths:
+        try:
+            vfs.make_dir(target, parents=parents)
+        except VfsError as error:
+            print(f"Ошибка mkdir: {error}")
+
+
+def handle_touch(args: list[str], vfs: VirtualFileSystem) -> None:
+    if not args or any(arg.startswith("-") for arg in args):
+        print("Ошибка: использование touch <файл...>")
+        return
+    for target in args:
+        try:
+            vfs.touch_file(target)
+        except VfsError as error:
+            print(f"Ошибка touch: {error}")
+
+
 def handle_exit(args: list[str]) -> bool:
     if len(args) > MAX_EXIT_ARGS:
         print("Ошибка: команда 'exit' не принимает аргументов")
@@ -164,6 +189,12 @@ def dispatch_command(
         return True
     if command == "uniq":
         handle_uniq(args, vfs)
+        return True
+    if command == "mkdir":
+        handle_mkdir(args, vfs)
+        return True
+    if command == "touch":
+        handle_touch(args, vfs)
         return True
     if command == "exit":
         return handle_exit(args)

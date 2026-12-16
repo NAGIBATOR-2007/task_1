@@ -69,7 +69,7 @@ class VirtualFileSystem:
     def get_pwd(self) -> str:
         return "/" + "/".join(self.cwd_parts)
 
-    def resolve_node(self, target_path: str) -> VfsNode:
+    def _normalize_parts(self, target_path: str) -> list[str]:
         parts = [] if target_path.startswith("/") else list(self.cwd_parts)
         for token in target_path.split("/"):
             if not token or token == ".":
@@ -79,6 +79,10 @@ class VirtualFileSystem:
                     parts.pop()
             else:
                 parts.append(token)
+        return parts
+
+    def resolve_node(self, target_path: str) -> VfsNode:
+        parts = self._normalize_parts(target_path)
         current = self.root
         for part in parts:
             if not current.is_dir or part not in current.children:
@@ -90,16 +94,7 @@ class VirtualFileSystem:
         node = self.resolve_node(target_path)
         if not node.is_dir:
             raise VfsError(f"'{target_path}' не является директорией")
-        parts = [] if target_path.startswith("/") else list(self.cwd_parts)
-        for token in target_path.split("/"):
-            if not token or token == ".":
-                continue
-            if token == "..":
-                if parts:
-                    parts.pop()
-            else:
-                parts.append(token)
-        self.cwd_parts = parts
+        self.cwd_parts = self._normalize_parts(target_path)
 
     def list_dir(self, target_path: str | None = None) -> list[str]:
         node = (
@@ -120,3 +115,39 @@ class VirtualFileSystem:
         if node.is_dir:
             raise VfsError(f"'{target_path}' является директорией")
         return node.content.decode("utf-8", errors="replace")
+
+    def make_dir(self, target_path: str, parents: bool = False) -> None:
+        parts = self._normalize_parts(target_path)
+        if not parts:
+            raise VfsError("невозможно создать корневую директорию")
+        current = self.root
+        for idx, part in enumerate(parts):
+            is_last = idx == len(parts) - 1
+            if part in current.children:
+                existing = current.children[part]
+                if not existing.is_dir:
+                    raise VfsError(f"'{part}' не является директорией")
+                if is_last and not parents:
+                    raise VfsError(f"директория '{target_path}' уже существует")
+                current = existing
+            else:
+                if not is_last and not parents:
+                    raise VfsError(f"родительский путь для '{target_path}' не найден")
+                new_dir = VfsNode(name=part, is_dir=True)
+                current.children[part] = new_dir
+                current = new_dir
+
+    def touch_file(self, target_path: str) -> None:
+        parts = self._normalize_parts(target_path)
+        if not parts:
+            raise VfsError("некорректное имя файла")
+        current = self.root
+        for part in parts[:-1]:
+            if not current.is_dir or part not in current.children:
+                raise VfsError(f"родительский путь для '{target_path}' не найден")
+            current = current.children[part]
+        if not current.is_dir:
+            raise VfsError(f"'{current.name}' не является директорией")
+        file_name = parts[-1]
+        if file_name not in current.children:
+            current.children[file_name] = VfsNode(name=file_name, is_dir=False)

@@ -1,16 +1,19 @@
-whoami
-uptime
 ls -l
-cd home/student
-ls
-uniq logs.txt
-uniq -c logs.txt
-uniq -d logs.txt
-uniq -u logs.txt
-uniq /home/student
-uniq missing.txt
-uniq -z logs.txt
-whoami extra_arg
-uptime extra_arg
-cd ..
-ls
+mkdir workspace
+mkdir -p workspace/sub1/sub2
+ls workspace
+cd workspace/sub1/sub2
+touch note.txt report.md
+ls -l
+touch note.txt
+uniq note.txt
+mkdir existing_error
+mkdir existing_error
+mkdir missing_parent/dir
+touch missing_parent/file.txt
+touch note.txt/subfile.txt
+mkdir -z invalid_flag
+touch
+mkdir
+cd /
+ls -l
