@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<vfs>
+    <dir name="home">
+        <dir name="student">
+            <dir name="projects">
+                <dir name="config_mgmt">
+                    <file name="lab3.py">print("Level 4 file")</file>
+                    <file name="data.bin" encoding="base64">AQIDBAUGBwgJCg==</file>
+                </dir>
+            </dir>
+            <file name="profile.txt">User: NAGIBATOR-2007</file>
+        </dir>
+    </dir>
+    <dir name="etc">
+        <file name="config.cfg">mode=memory</file>
+    </dir>
+</vfs>

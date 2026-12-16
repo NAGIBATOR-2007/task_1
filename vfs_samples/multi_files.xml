@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<vfs>
+    <file name="readme.txt">Документация виртуальной ФС</file>
+    <file name="binary.bin" encoding="base64">SGVsbG8gQmluYXJ5IFZGUyE=</file>
+    <dir name="docs">
+        <file name="notes.md"># Заметки</file>
+        <file name="logo.png" encoding="base64">iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=</file>
+    </dir>
+</vfs>

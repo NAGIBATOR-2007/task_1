@@ -2,6 +2,7 @@ import argparse
 import os
 import shlex
 from pathlib import Path
+from src.vfs import VfsError, VfsNode, VirtualFileSystem
 
 PROMPT = "VFS> "
 MAX_CD_ARGS = 1
@@ -14,7 +15,7 @@ def parse_cli_args() -> argparse.Namespace:
         "--vfs",
         type=str,
         default=None,
-        help="Путь к физическому расположению VFS",
+        help="Путь к XML-файлу виртуальной файловой системы",
     )
     parser.add_argument(
         "--script",
@@ -27,9 +28,19 @@ def parse_cli_args() -> argparse.Namespace:
 
 def print_debug_config(vfs_path: str | None, script_path: str | None) -> None:
     print("=== Параметры запуска VFS ===")
-    print(f"Путь к VFS: {vfs_path if vfs_path else 'не задан'}")
+    print(f"Путь к VFS: {vfs_path if vfs_path else 'не задан (пустая VFS)'}")
     print(f"Стартовый скрипт: {script_path if script_path else 'не задан'}")
     print("=============================")
+
+
+def init_vfs(vfs_path: str | None) -> VirtualFileSystem | None:
+    if not vfs_path:
+        return VirtualFileSystem(VfsNode(name="/", is_dir=True))
+    try:
+        return VirtualFileSystem.from_xml_file(vfs_path)
+    except VfsError as error:
+        print(f"Ошибка загрузки VFS: {error}")
+        return None
 
 
 def parse_input(raw_line: str) -> tuple[str, list[str]]:
@@ -40,15 +51,30 @@ def parse_input(raw_line: str) -> tuple[str, list[str]]:
     return tokens[0], tokens[1:]
 
 
-def handle_ls(args: list[str]) -> None:
-    print(f"Команда: ls, аргументы: {args}")
+def handle_ls(args: list[str], vfs: VirtualFileSystem) -> None:
+    show_long = "-l" in args or "-la" in args
+    paths = [arg for arg in args if not arg.startswith("-")]
+    target = paths[0] if paths else None
+    try:
+        items = vfs.list_dir(target)
+        if show_long:
+            for item in items:
+                print(f"  {item}")
+        else:
+            print("  ".join(items))
+    except VfsError as error:
+        print(f"Ошибка ls: {error}")
 
 
-def handle_cd(args: list[str]) -> None:
+def handle_cd(args: list[str], vfs: VirtualFileSystem) -> None:
     if len(args) > MAX_CD_ARGS:
         print("Ошибка: команда 'cd' принимает не более одного аргумента")
         return
-    print(f"Команда: cd, аргументы: {args}")
+    target = args[0] if args else "/"
+    try:
+        vfs.change_dir(target)
+    except VfsError as error:
+        print(f"Ошибка cd: {error}")
 
 
 def handle_exit(args: list[str]) -> bool:
@@ -59,12 +85,14 @@ def handle_exit(args: list[str]) -> bool:
     return False
 
 
-def dispatch_command(command: str, args: list[str]) -> bool:
+def dispatch_command(
+    command: str, args: list[str], vfs: VirtualFileSystem
+) -> bool:
     if command == "ls":
-        handle_ls(args)
+        handle_ls(args, vfs)
         return True
     if command == "cd":
-        handle_cd(args)
+        handle_cd(args, vfs)
         return True
     if command == "exit":
         return handle_exit(args)
@@ -72,17 +100,17 @@ def dispatch_command(command: str, args: list[str]) -> bool:
     return True
 
 
-def execute_line(raw_line: str) -> bool:
+def execute_line(raw_line: str, vfs: VirtualFileSystem) -> bool:
     try:
         command, args = parse_input(raw_line)
         if command:
-            return dispatch_command(command, args)
+            return dispatch_command(command, args, vfs)
     except ValueError as error:
         print(f"Ошибка синтаксиса: {error}")
     return True
 
 
-def run_startup_script(script_path: str) -> bool:
+def run_startup_script(script_path: str, vfs: VirtualFileSystem) -> bool:
     path = Path(script_path)
     if not path.is_file():
         print(f"Ошибка: стартовый скрипт '{script_path}' не найден")
@@ -92,8 +120,8 @@ def run_startup_script(script_path: str) -> bool:
         stripped = raw_line.strip()
         if not stripped:
             continue
-        print(f"{PROMPT}{stripped}")
-        if not execute_line(stripped):
+        print(f"{vfs.get_pwd()} {PROMPT}{stripped}")
+        if not execute_line(stripped, vfs):
             return False
     return True
 
@@ -101,13 +129,16 @@ def run_startup_script(script_path: str) -> bool:
 def run_repl() -> None:
     cli_args = parse_cli_args()
     print_debug_config(cli_args.vfs, cli_args.script)
+    vfs = init_vfs(cli_args.vfs)
+    if vfs is None:
+        return
     is_running = True
     if cli_args.script:
-        is_running = run_startup_script(cli_args.script)
+        is_running = run_startup_script(cli_args.script, vfs)
     while is_running:
         try:
-            raw_line = input(PROMPT)
-            is_running = execute_line(raw_line)
+            raw_line = input(f"{vfs.get_pwd()} {PROMPT}")
+            is_running = execute_line(raw_line, vfs)
         except (EOFError, KeyboardInterrupt):
             print("\nЗавершение работы эмулятора.")
             break
