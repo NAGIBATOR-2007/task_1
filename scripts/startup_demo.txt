@@ -1,0 +1,6 @@
+ls -la $HOME
+cd /etc
+cd too many args
+unknown_cmd test
+ls "unclosed quote
+ls /tmp
